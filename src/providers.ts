@@ -31,6 +31,8 @@ export async function callModel(
   const modelName = normalizeModelName(modelSpec);
 
   const start = performance.now();
+
+  // this makes an LLM call with message and parameters
   const completion = await ollamaClient.chat.completions.create({
     model: modelName,
     temperature,

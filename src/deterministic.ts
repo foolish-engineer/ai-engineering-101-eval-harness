@@ -75,12 +75,14 @@ function getSeededDb(): Database.Database {
   return seededDb;
 }
 
+// removes ``` blocks
 function stripMarkdownFences(text: string): string {
   const trimmed = text.trim();
   const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   return fenceMatch?.[1] ? fenceMatch[1].trim() : trimmed;
 }
 
+// validates sql for readonly operation
 function isSafeReadOnlySql(sql: string): boolean {
   const cleaned = sql.trim().replace(/;+$/, "").trim();
   if (!cleaned) return false;
@@ -100,6 +102,7 @@ function normalizeRows(rows: Record<string, unknown>[], preserveOrder: boolean):
   return JSON.stringify(serialized);
 }
 
+// checks contents to be same
 function setsEqualIgnoreCase(a: string[], b: string[]): boolean {
   const setA = new Set(a.map((s) => s.trim().toLowerCase()));
   const setB = new Set(b.map((s) => s.trim().toLowerCase()));
@@ -113,6 +116,12 @@ function setsEqualIgnoreCase(a: string[], b: string[]): boolean {
 /**
  * Runs deterministic checks (JSON, Zod schema, field accuracy, and SQLite execution)
  * on a single model output against a dataset case.
+ * check the json if valid or not
+ * check the json structure if valid or not
+ * check query type is select and table from test matches
+ * check if query is safe
+ * check if query is executable
+ * check if output of sql and test matches
  */
 export function evaluateDeterministic(
   rawText: string,

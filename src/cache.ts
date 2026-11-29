@@ -5,7 +5,7 @@ import path from "node:path";
 import type { ModelResponse } from "./types.js";
 
 const CACHE_DIR = path.resolve(".cache");
-const CACHE_DB_PATH = path.join(CACHE_DIR, "responses.sqlite");
+const CACHE_DB_PATH = path.join(CACHE_DIR, "responses.sqlite"); // this db for storing keys
 
 let db: Database.Database | null = null;
 

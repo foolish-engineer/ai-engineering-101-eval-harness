@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// zod validates objects at runtime which ts doesn't do, ts works at compile time only
+// infer types for ts without writing extra code.
+// zod is used by top libraries for validations
 export const QueryTypeSchema = z.enum([
   "select",
   "aggregation",

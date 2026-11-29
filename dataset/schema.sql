@@ -1,3 +1,7 @@
+-- create table, primary key automatically creates a unique index, 
+-- autoincrement of 1 by default for sequence, date type is not supported in sqllite
+-- unique checks, enum checks, conditional checks, not null checks, 
+-- foreign key contrainst without cascade delete
 CREATE TABLE customers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,

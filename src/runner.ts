@@ -115,8 +115,39 @@ async function runSingleCase(
   let modelResponse = useCache ? getCachedResponse(cacheKey) : null;
 
   if (!modelResponse) {
-    modelResponse = await callModel(modelSpec, filledPrompt, 0);
-    setCachedResponse(cacheKey, modelSpec, promptVersion, modelResponse);
+    try {
+      modelResponse = await callModel(modelSpec, filledPrompt, 0);
+      setCachedResponse(cacheKey, modelSpec, promptVersion, modelResponse);
+    } catch (err) {
+      const errorMsg = `Provider call failed: ${(err as Error).message}`;
+      return {
+        caseId: testCase.id,
+        input: testCase.input,
+        modelResponse: {
+          outputText: "",
+          latencyMs: 0,
+          promptTokens: 0,
+          completionTokens: 0,
+          estimatedCostUsd: 0,
+        },
+        deterministic: {
+          rawJsonValid: false,
+          jsonValid: false,
+          schemaValid: false,
+          parsedOutput: null,
+          queryTypeMatch: false,
+          tablesMatch: false,
+          sqlExecutable: false,
+          executionMatch: false,
+          error: errorMsg,
+        },
+        judge: {
+          reasoning: `Skipped AI judge: ${errorMsg}`,
+          score: 1,
+          parseError: false,
+        },
+      };
+    }
   }
 
   const deterministic = evaluateDeterministic(modelResponse.outputText, testCase);
@@ -151,6 +182,9 @@ function summarizeModel(
   records: CaseEvalRecord[]
 ): ModelSummary {
   const n = records.length;
+  if (n === 0) {
+    throw new Error(`Cannot summarize 0 records for model "${model}"`);
+  }
 
   const schemaPasses = records.filter((r) => r.deterministic.schemaValid).length;
   const fieldPasses = records.filter(
@@ -213,6 +247,9 @@ async function main(): Promise<void> {
   }>();
 
   const cases = loadDataset(opts.dataset);
+  if (cases.length === 0) {
+    throw new Error(`Dataset "${opts.dataset}" is empty.`);
+  }
   const promptTemplate = fs.readFileSync(path.resolve(opts.prompt), "utf8");
   const promptVersion = path.basename(opts.prompt, path.extname(opts.prompt));
   const schemaSql = fs.readFileSync(

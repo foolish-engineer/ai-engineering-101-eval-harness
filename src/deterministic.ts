@@ -72,25 +72,23 @@ function getSeededDb(): Database.Database {
   `);
 
   seededDb = db;
+  // Lock the seeded connection to read-only at the SQLite engine level.
+  seededDb.pragma("query_only = ON");
   return seededDb;
 }
 
-// removes ``` blocks
+// removes ``` blocks (even if preceded/followed by brief commentary)
 function stripMarkdownFences(text: string): string {
   const trimmed = text.trim();
-  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   return fenceMatch?.[1] ? fenceMatch[1].trim() : trimmed;
 }
 
-// validates sql for readonly operation
+// validates sql starts with a read-only SELECT/WITH statement
 function isSafeReadOnlySql(sql: string): boolean {
   const cleaned = sql.trim().replace(/;+$/, "").trim();
   if (!cleaned) return false;
-  if (cleaned.includes(";")) return false;
-  if (!/^(SELECT|WITH)\b/i.test(cleaned)) return false;
-
-  const forbidden = /\b(INSERT|UPDATE|DELETE|DROP|ALTER|PRAGMA|ATTACH|DETACH|CREATE|REPLACE|VACUUM)\b/i;
-  return !forbidden.test(cleaned);
+  return /^(SELECT|WITH)\b/i.test(cleaned);
 }
 
 function normalizeRows(rows: Record<string, unknown>[], preserveOrder: boolean): string {
@@ -208,11 +206,19 @@ export function evaluateDeterministic(
   }
 
   const db = getSeededDb();
+  let expectedRows: Record<string, unknown>[];
   try {
-    const actualRows = db.prepare(output.sql).all() as Record<string, unknown>[];
-    const expectedRows = db
+    expectedRows = db
       .prepare(testCase.expected_sql)
       .all() as Record<string, unknown>[];
+  } catch (err) {
+    throw new Error(
+      `Invalid expected_sql in dataset case "${testCase.id}": ${(err as Error).message}`
+    );
+  }
+
+  try {
+    const actualRows = db.prepare(output.sql).all() as Record<string, unknown>[];
 
     const preserveOrder = /\bORDER\s+BY\b/i.test(testCase.expected_sql);
     const executionMatch =

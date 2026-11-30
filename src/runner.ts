@@ -107,10 +107,11 @@ async function runSingleCase(
   useCache: boolean
 ): Promise<CaseEvalRecord> {
   const filledPrompt = promptTemplate
-    .replace("{{SCHEMA}}", schemaSql)
-    .replace("{{QUESTION}}", testCase.input);
+    .replaceAll("{{SCHEMA}}", () => schemaSql)
+    .replaceAll("{{QUESTION}}", () => testCase.input);
 
-  const cacheKey = buildCacheKey(modelSpec, promptVersion, 0, testCase.input);
+  // Hash the full rendered prompt so edits to the prompt file or schema.sql auto-invalidate cache
+  const cacheKey = buildCacheKey(modelSpec, promptVersion, 0, filledPrompt);
   let modelResponse = useCache ? getCachedResponse(cacheKey) : null;
 
   if (!modelResponse) {

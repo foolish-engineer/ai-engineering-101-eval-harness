@@ -11,12 +11,15 @@ import {
   evaluateDeterministic,
   type DeterministicResult,
 } from "./deterministic.js";
-import { comparePairwise, scoreWithJudge } from "./judge.js";
+import {
+  comparePairwise,
+  scoreWithJudge,
+  type JudgeEvalResult,
+} from "./judge.js";
 import { callModel } from "./providers.js";
 import {
   DatasetCaseSchema,
   type DatasetCase,
-  type JudgeScore,
   type ModelResponse,
 } from "./types.js";
 
@@ -25,7 +28,7 @@ interface CaseEvalRecord {
   input: string;
   modelResponse: ModelResponse;
   deterministic: DeterministicResult;
-  judge: JudgeScore;
+  judge: JudgeEvalResult;
 }
 
 export interface ModelSummary {
@@ -116,12 +119,20 @@ async function runSingleCase(
   }
 
   const deterministic = evaluateDeterministic(modelResponse.outputText, testCase);
-  const judge = await scoreWithJudge(
-    judgeModel,
-    testCase,
-    modelResponse.outputText,
-    useCache
-  );
+
+  // Deterministic gate: invalid JSON/schema automatically scores 1 without wasting a judge call
+  const judge: JudgeEvalResult = deterministic.schemaValid
+    ? await scoreWithJudge(
+        judgeModel,
+        testCase,
+        modelResponse.outputText,
+        useCache
+      )
+    : {
+        reasoning: `Skipped AI judge: deterministic schema check failed (${deterministic.error ?? "invalid output"})`,
+        score: 1,
+        parseError: false,
+      };
 
   return {
     caseId: testCase.id,
@@ -139,6 +150,7 @@ function summarizeModel(
   records: CaseEvalRecord[]
 ): ModelSummary {
   const n = records.length;
+
   const schemaPasses = records.filter((r) => r.deterministic.schemaValid).length;
   const fieldPasses = records.filter(
     (r) => r.deterministic.queryTypeMatch && r.deterministic.tablesMatch
@@ -146,7 +158,16 @@ function summarizeModel(
   const execPasses = records.filter(
     (r) => r.deterministic.executionMatch
   ).length;
-  const totalJudge = records.reduce((acc, r) => acc + r.judge.score, 0);
+  const validJudgeScores = records
+    .map((r) => r.judge.score)
+    .filter((s): s is number => s !== null);
+  const meanJudgeScore =
+    validJudgeScores.length > 0
+      ? round2(
+          validJudgeScores.reduce((acc, s) => acc + s, 0) /
+            validJudgeScores.length
+        )
+      : 0;
   const latencies = records.map((r) => r.modelResponse.latencyMs);
   const totalCost = records.reduce(
     (acc, r) => acc + r.modelResponse.estimatedCostUsd,
@@ -161,7 +182,7 @@ function summarizeModel(
     schemaPassRatePct: round1((schemaPasses / n) * 100),
     fieldAccuracyPct: round1((fieldPasses / n) * 100),
     executionAccuracyPct: round1((execPasses / n) * 100),
-    meanJudgeScore: round2(totalJudge / n),
+    meanJudgeScore,
     p50LatencyMs: Math.round(percentile(latencies, 50)),
     p95LatencyMs: Math.round(percentile(latencies, 95)),
     costPer1kReqsUsd: round2((totalCost / n) * 1000),
@@ -223,7 +244,7 @@ async function main(): Promise<void> {
           );
           const status = rec.deterministic.executionMatch ? "PASS" : "FAIL";
           console.log(
-            `  [${rec.caseId}] ${status} | schema=${rec.deterministic.schemaValid} | judge=${rec.judge.score}/5 | ${rec.modelResponse.latencyMs}ms`
+            `  [${rec.caseId}] ${status} | schema=${rec.deterministic.schemaValid} | judge=${rec.judge.score ?? "ERR"}/5 | ${rec.modelResponse.latencyMs}ms`
           );
           return rec;
         })

@@ -10,13 +10,18 @@ import {
   JudgeScoreSchema,
   PairwiseJudgeSchema,
   type DatasetCase,
-  type JudgeScore,
 } from "./types.js";
 
 const RUBRIC_PATH = path.resolve("prompts", "judge_rubric.txt");
 
+export interface JudgeEvalResult {
+  reasoning: string;
+  score: number | null;
+  parseError: boolean;
+}
+
 export interface PairwiseResult {
-  winner: "A" | "B" | "tie" | "tie (inconsistent)";
+  winner: "A" | "B" | "tie" | "tie (inconsistent)" | "judge_error";
   consistent: boolean;
   forwardReasoning: string;
   reverseReasoning: string;
@@ -24,7 +29,7 @@ export interface PairwiseResult {
 
 function stripFences(text: string): string {
   const trimmed = text.trim();
-  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const match = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   return match?.[1] ? match[1].trim() : trimmed;
 }
 
@@ -47,19 +52,20 @@ async function callWithOptionalCache(
 
 /**
  * Pointwise 1-5 rubric scoring using the AI Judge.
+ * Returns `score: null` and `parseError: true` if the judge itself fails to return valid JSON/schema.
  */
 export async function scoreWithJudge(
   judgeModel: string,
   testCase: DatasetCase,
   modelOutput: string,
   useCache = true
-): Promise<JudgeScore> {
+): Promise<JudgeEvalResult> {
   const template = fs.readFileSync(RUBRIC_PATH, "utf8");
   const prompt = template
-    .replace("{{QUESTION}}", testCase.input)
-    .replace("{{EXPECTED_SQL}}", testCase.expected_sql || "(none - unsupported)")
-    .replace("{{REFERENCE_NOTES}}", testCase.reference_notes)
-    .replace("{{MODEL_OUTPUT}}", modelOutput);
+    .replaceAll("{{QUESTION}}", () => testCase.input)
+    .replaceAll("{{EXPECTED_SQL}}", () => testCase.expected_sql || "(none - unsupported)")
+    .replaceAll("{{REFERENCE_NOTES}}", () => testCase.reference_notes)
+    .replaceAll("{{MODEL_OUTPUT}}", () => modelOutput);
 
   const raw = await callWithOptionalCache(
     judgeModel,
@@ -71,15 +77,23 @@ export async function scoreWithJudge(
   try {
     const parsed = JSON.parse(stripFences(raw));
     const result = JudgeScoreSchema.safeParse(parsed);
-    if (result.success) return result.data;
+    if (result.success) {
+      return {
+        reasoning: result.data.reasoning,
+        score: result.data.score,
+        parseError: false,
+      };
+    }
     return {
       reasoning: `Judge schema validation failed: ${result.error.issues[0]?.message ?? "unknown"}`,
-      score: 1,
+      score: null,
+      parseError: true,
     };
   } catch (err) {
     return {
       reasoning: `Judge returned invalid JSON: ${(err as Error).message}`,
-      score: 1,
+      score: null,
+      parseError: true,
     };
   }
 }
@@ -107,15 +121,23 @@ Output ONLY valid JSON with no markdown fences:
 {"reasoning": "<step-by-step comparison>", "winner": "A" | "B" | "tie"}`;
 }
 
-function parsePairwise(raw: string): { reasoning: string; winner: "A" | "B" | "tie" } {
+function parsePairwise(
+  raw: string
+): { reasoning: string; winner: "A" | "B" | "tie"; parseError: boolean } {
   try {
     const parsed = JSON.parse(stripFences(raw));
     const result = PairwiseJudgeSchema.safeParse(parsed);
-    if (result.success) return result.data;
+    if (result.success) {
+      return { ...result.data, parseError: false };
+    }
   } catch {
-    // fall through to tie
+    // fall through to judge error
   }
-  return { reasoning: "Failed to parse pairwise judge output", winner: "tie" };
+  return {
+    reasoning: "Failed to parse pairwise judge output",
+    winner: "tie",
+    parseError: true,
+  };
 }
 
 /**
@@ -144,6 +166,15 @@ export async function comparePairwise(
 
   const forward = parsePairwise(forwardRaw);
   const reverse = parsePairwise(reverseRaw);
+
+  if (forward.parseError || reverse.parseError) {
+    return {
+      winner: "judge_error",
+      consistent: false,
+      forwardReasoning: forward.reasoning,
+      reverseReasoning: reverse.reasoning,
+    };
+  }
 
   // In reverse order, "A" corresponds to original B, and "B" corresponds to original A.
   const reverseMapped =

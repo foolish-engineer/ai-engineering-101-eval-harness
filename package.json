@@ -1,5 +1,5 @@
 {
-  "name": "ai-engineering-101-practice-project",
+  "name": "ai-engineering-101-eval-harness",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -8,16 +8,16 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/foolish-engineer/ai-engineering-101-practice-project.git"
+    "url": "git+https://github.com/foolish-engineer/ai-engineering-101-eval-harness.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/foolish-engineer/ai-engineering-101-practice-project/issues"
+    "url": "https://github.com/foolish-engineer/ai-engineering-101-eval-harness/issues"
   },
-  "homepage": "https://github.com/foolish-engineer/ai-engineering-101-practice-project#readme",
+  "homepage": "https://github.com/foolish-engineer/ai-engineering-101-eval-harness#readme",
   "dependencies": {
     "better-sqlite3": "^13.2.0",
     "commander": "^15.1.0",

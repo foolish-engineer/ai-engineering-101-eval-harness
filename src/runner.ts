@@ -158,7 +158,12 @@ async function runSingleCase(
         judgeModel,
         testCase,
         modelResponse.outputText,
-        useCache
+        useCache,
+        {
+          sqlExecutable: deterministic.sqlExecutable,
+          executionMatch: deterministic.executionMatch,
+          error: deterministic.error,
+        }
       )
     : {
         reasoning: `Skipped AI judge: deterministic schema check failed (${deterministic.error ?? "invalid output"})`,

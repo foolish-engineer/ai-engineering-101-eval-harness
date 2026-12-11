@@ -13,6 +13,13 @@ import {
 } from "./types.js";
 
 const RUBRIC_PATH = path.resolve("prompts", "judge_rubric.txt");
+const SCHEMA_PATH = path.resolve("dataset", "schema.sql");
+
+export interface JudgeExecutionContext {
+  sqlExecutable: boolean;
+  executionMatch: boolean;
+  error: string | null;
+}
 
 export interface JudgeEvalResult {
   reasoning: string;
@@ -50,6 +57,17 @@ async function callWithOptionalCache(
   return response.outputText;
 }
 
+function formatExecutionStatus(ctx?: JudgeExecutionContext): string {
+  if (!ctx) return "(not provided)";
+  if (ctx.executionMatch) {
+    return "PASS (SQL executed cleanly in SQLite and matched expected output)";
+  }
+  if (!ctx.sqlExecutable) {
+    return `FAIL (SQL failed to execute in SQLite: ${ctx.error ?? "syntax/schema error"})`;
+  }
+  return `FAIL (SQL executed in SQLite, but result did NOT match expected output: ${ctx.error ?? "result mismatch"})`;
+}
+
 /**
  * Pointwise 1-5 rubric scoring using the AI Judge.
  * Returns `score: null` and `parseError: true` if the judge itself fails to return valid JSON/schema.
@@ -58,18 +76,22 @@ export async function scoreWithJudge(
   judgeModel: string,
   testCase: DatasetCase,
   modelOutput: string,
-  useCache = true
+  useCache = true,
+  executionContext?: JudgeExecutionContext
 ): Promise<JudgeEvalResult> {
   const template = fs.readFileSync(RUBRIC_PATH, "utf8");
+  const schemaSql = fs.readFileSync(SCHEMA_PATH, "utf8").trim();
   const prompt = template
+    .replaceAll("{{SCHEMA}}", () => schemaSql)
     .replaceAll("{{QUESTION}}", () => testCase.input)
     .replaceAll("{{EXPECTED_SQL}}", () => testCase.expected_sql || "(none - unsupported)")
     .replaceAll("{{REFERENCE_NOTES}}", () => testCase.reference_notes)
+    .replaceAll("{{EXECUTION_STATUS}}", () => formatExecutionStatus(executionContext))
     .replaceAll("{{MODEL_OUTPUT}}", () => modelOutput);
 
   const raw = await callWithOptionalCache(
     judgeModel,
-    "judge_rubric_v1",
+    "judge_rubric_v2",
     prompt,
     useCache
   );

@@ -1,6 +1,7 @@
 import { Command } from "commander";
 import fs from "node:fs";
 import path from "node:path";
+import { evaluateDeterministic } from "./deterministic.js";
 import { scoreWithJudge } from "./judge.js";
 import type { RunArtifact } from "./runner.js";
 import { DatasetCaseSchema, type DatasetCase } from "./types.js";
@@ -123,11 +124,17 @@ async function runCalibration(
       reference_notes: item.reference_notes,
     };
 
+    const det = evaluateDeterministic(item.model_output, mockCase);
     const res = await scoreWithJudge(
       judgeModel,
       mockCase,
       item.model_output,
-      useCache
+      useCache,
+      {
+        sqlExecutable: det.sqlExecutable,
+        executionMatch: det.executionMatch,
+        error: det.error,
+      }
     );
 
     if (res.score === null || res.parseError) {

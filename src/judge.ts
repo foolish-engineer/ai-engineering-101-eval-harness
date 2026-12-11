@@ -40,6 +40,58 @@ function stripFences(text: string): string {
   return match?.[1] ? match[1].trim() : trimmed;
 }
 
+function escapeControlCharsInStrings(text: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+
+  for (const ch of text) {
+    if (escaped) {
+      out += ch;
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\") {
+      out += ch;
+      if (inString) escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      out += ch;
+      continue;
+    }
+    if (inString) {
+      if (ch === "\n") {
+        out += "\\n";
+        continue;
+      }
+      if (ch === "\r") {
+        out += "\\r";
+        continue;
+      }
+      if (ch === "\t") {
+        out += "\\t";
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out;
+}
+
+/**
+ * Parses judge JSON while tolerating raw newlines/tabs emitted inside string values by small local models.
+ */
+function parseJudgeJson(raw: string): unknown {
+  const cleaned = stripFences(raw);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    return JSON.parse(escapeControlCharsInStrings(cleaned));
+  }
+}
+
 async function callWithOptionalCache(
   modelSpec: string,
   promptVersion: string,
@@ -97,7 +149,7 @@ export async function scoreWithJudge(
   );
 
   try {
-    const parsed = JSON.parse(stripFences(raw));
+    const parsed = parseJudgeJson(raw);
     const result = JudgeScoreSchema.safeParse(parsed);
     if (result.success) {
       return {
@@ -147,7 +199,7 @@ function parsePairwise(
   raw: string
 ): { reasoning: string; winner: "A" | "B" | "tie"; parseError: boolean } {
   try {
-    const parsed = JSON.parse(stripFences(raw));
+    const parsed = parseJudgeJson(raw);
     const result = PairwiseJudgeSchema.safeParse(parsed);
     if (result.success) {
       return { ...result.data, parseError: false };

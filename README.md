@@ -99,11 +99,12 @@ pnpm exec tsx src/report.ts
 ├── dataset/
 │   ├── schema.sql              # 4-table SQLite e-commerce schema
 │   ├── dev_micro.jsonl         # 10 tricky dev cases (joins, NULLs, subquery, injection)
-│   └── golden_eval.jsonl       # 50-case evaluation suite across 5 query types
+│   ├── golden_eval.jsonl       # 50-case evaluation suite across 5 query types
+│   └── human_calibration.jsonl # 16 hand-scored cases for judge calibration
 ├── prompts/
 │   ├── v1_zero_shot.txt        # Direct zero-shot baseline
 │   ├── v2_few_shot.txt         # 3-shot prompt + single-line JSON formatting rules
-│   └── judge_rubric.txt        # 1–5 scoring rubric (reasoning before score)
+│   └── judge_rubric.txt        # Schema + execution-aware 1–5 scoring rubric
 ├── src/
 │   ├── types.ts                # Zod schemas & TypeScript interfaces
 │   ├── providers.ts            # Local Ollama client (OpenAI-compatible endpoint)
@@ -111,6 +112,7 @@ pnpm exec tsx src/report.ts
 │   ├── deterministic.ts        # JSON, Zod, field-accuracy & SQLite execution checks
 │   ├── judge.ts                # Pointwise & pairwise AI-as-a-Judge evaluators
 │   ├── runner.ts               # CLI benchmark runner & metrics aggregator
+│   ├── calibrate.ts            # Human-vs-judge agreement & confusion matrix script
 │   └── report.ts               # Markdown leaderboard generator
 ├── results/
 │   └── leaderboard.md          # Auto-generated benchmark table
@@ -136,7 +138,10 @@ pnpm exec tsx src/report.ts
 
 - **Deterministic Gating:** Early un-gated runs showed `mistral:7b` giving `llama3.2:3b` a **4.2/5** average score despite an **80% JSON parse failure rate**, because the judge graded the SQL text inside broken JSON. Gating `scoreWithJudge` behind `deterministic.schemaValid` fixed this distortion.
 - **Pairwise Position-Bias Check (`0%` Consistency):** Across both `dev_micro` (10 cases) and `golden_eval` (50 cases), `ollama/mistral:7b` recorded **0% Position Consistency Rate** (`inconsistentTies: 10/10` and `50/50`) when swapping `(A, B)` to `(B, A)`. This demonstrates that a local 7B model is unreliable for side-by-side pairwise judging without stronger judge models or human calibration.
-- **Next Calibration Step:** Hand-score 15–20 sampled outputs in `dataset/human_calibration.jsonl` to measure exact and $\pm 1$ agreement against `mistral:7b` pointwise scores.
+- **Human-vs-Judge Pointwise Calibration (`37.5% → 81.3%` Exact):** Calibrated `ollama/mistral:7b` against 16 balanced hand-scored outputs in [`dataset/human_calibration.jsonl`](dataset/human_calibration.jsonl) (`pnpm exec tsx src/calibrate.ts --judge ollama/mistral:7b`):
+  1. **Baseline rubric (`judge_rubric_v1`):** `37.5%` exact (`6/16`) and `62.5%` within $\pm 1$ (`10/16`)—the judge gave `4–5/5` to broken queries referencing nonexistent columns because it lacked `schema.sql` and SQLite execution status.
+  2. **Schema + execution-gated rubric (`judge_rubric_v2`):** Passing [`dataset/schema.sql`](dataset/schema.sql) and deterministic execution results pushed parsed agreement to `63.6%` exact (`7/11`) and `100%` within $\pm 1$ (`11/11`), while `5/16` responses failed `JSON.parse` due to raw literal newlines inside `"reasoning"`.
+  3. **Newline-hardened judge (`parseJudgeJson` + single-line rule):** Reached **81.3% exact (`13/16`)** and **100% within $\pm 1$ (`16/16`)** with **0/16 parse errors**.
 
 ---
 

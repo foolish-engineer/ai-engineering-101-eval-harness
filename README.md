@@ -12,12 +12,12 @@ Built with **Node.js**, **TypeScript**, **Ollama**, **better-sqlite3**, and **Zo
 
 | Model | Prompt | Dataset | Schema Pass % | Field Acc % | Exec Acc % | Avg Judge (1–5) | P95 Latency | Est. Cost / 1k Reqs |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `ollama/llama3.2:3b` | `v2_few_shot` | `dataset/dev_micro.jsonl` | 100% | 70% | **100%** | 4.60 | 5,957 ms | $0.00 (local) |
-| `ollama/llama3.2:3b` | `v2_few_shot` | `dataset/golden_eval.jsonl` | 100% | 58% | **86%** | 4.42 | **5,357 ms** | $0.00 (local) |
-| `ollama/mistral:7b` | `v2_few_shot` | `dataset/golden_eval.jsonl` | 100% | 72% | 82% | 4.24 | 19,463 ms | $0.00 (local) |
-| `ollama/mistral:7b` | `v2_few_shot` | `dataset/dev_micro.jsonl` | 100% | 60% | 80% | 4.33 | 13,580 ms | $0.00 (local) |
-| `ollama/mistral:7b` | `v1_zero_shot` | `dataset/dev_micro.jsonl` | 80% | 50% | 70% | 3.10 | 77,518 ms | $0.00 (local) |
-| `ollama/mistral:7b` | `v1_zero_shot` | `dataset/golden_eval.jsonl` | 80% | 54% | 60% | 3.51 | 29,688 ms | $0.00 (local) |
+| `ollama/llama3.2:3b` | `v2_few_shot` | `dataset/dev_micro.jsonl` | 100% | 70% | **100%** | 4.50 | 5,957 ms | $0.00 (local) |
+| `ollama/llama3.2:3b` | `v2_few_shot` | `dataset/golden_eval.jsonl` | 100% | 58% | **86%** | 4.14 | **5,357 ms** | $0.00 (local) |
+| `ollama/mistral:7b` | `v2_few_shot` | `dataset/golden_eval.jsonl` | 100% | 72% | 82% | 3.88 | 19,463 ms | $0.00 (local) |
+| `ollama/mistral:7b` | `v2_few_shot` | `dataset/dev_micro.jsonl` | 100% | 60% | 80% | 4.00 | 13,580 ms | $0.00 (local) |
+| `ollama/mistral:7b` | `v1_zero_shot` | `dataset/dev_micro.jsonl` | 80% | 50% | 70% | 3.00 | 77,518 ms | $0.00 (local) |
+| `ollama/mistral:7b` | `v1_zero_shot` | `dataset/golden_eval.jsonl` | 80% | 54% | 60% | 3.12 | 29,688 ms | $0.00 (local) |
 | `ollama/llama3.2:3b` | `v1_zero_shot` | `dataset/dev_micro.jsonl` | 10% | 10% | 10% | 1.40 | 20,877 ms | $0.00 (local) |
 | `ollama/llama3.2:3b` | `v1_zero_shot` | `dataset/golden_eval.jsonl` | 8% | 4% | 4% | 1.20 | 5,319 ms | $0.00 (local) |
 
